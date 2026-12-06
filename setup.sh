@@ -15,6 +15,7 @@ fi
 
 if [ "$1" = "liste" ]; then
   for f in labs/*/*.sh; do
+    [ "$(basename "$f")" = verify.sh ] && continue
     chap=$(basename "$(dirname "$f")"); scen=$(basename "$f" .sh)
     [ "$scen" = "lab" ] && nom="$chap" || nom="$chap-$scen"
     printf '%-16s %s\n' "$nom" "$(sed -n '1s/^# //p' "$f")"
