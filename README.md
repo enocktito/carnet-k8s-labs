@@ -1,0 +1,46 @@
+# carnet-k8s-labs
+
+Les labs du livre sur Kubernetes (CKAD et CKA). On y trouve :
+
+- `carnet/` : le code de Carnet, la petite API de notes qui sert de fil rouge (Go, image Alpine) ;
+- `setup.sh` : le script qui prépare chaque lab sur un cluster [kind](https://kind.sigs.k8s.io/) ;
+- `labs/NN/` : les manifestes et les scénarios de chaque chapitre.
+
+## Ce qu'il faut installer
+
+| Outil | Version testée | Rôle |
+|---|---|---|
+| Docker | 29 | fait tourner les nœuds du cluster et construit les images |
+| kind | 0.33 | crée un cluster Kubernetes dans des conteneurs Docker |
+| kubectl | 1.37 | parle au cluster |
+
+Prévoyez 4 Go de mémoire libre. Le code de Carnet se compile dans Docker : Go n'est pas nécessaire sur votre machine.
+
+## Récupérer les labs
+
+```sh
+git clone https://github.com/enocktito/carnet-k8s-labs.git
+cd carnet-k8s-labs
+```
+
+## Utilisation
+
+```sh
+./setup.sh 01             # le lab du chapitre 1 : cluster, namespace ch01, pod carnet-api
+./setup.sh 01-panne4      # provoque la panne 4 du chapitre 1
+./setup.sh 01-exercices   # prépare les exercices chronométrés du chapitre 1
+./setup.sh liste          # tous les scénarios disponibles
+```
+
+`setup.sh` crée le cluster `kind` s'il n'existe pas, le redémarre s'il est arrêté, construit les images de Carnet et les copie sur les nœuds. Relancer `./setup.sh NN` remet le lab dans son état de départ : le namespace du chapitre est supprimé puis recréé.
+
+Pour tout effacer :
+
+```sh
+kind delete cluster
+```
+
+## En cas de souci
+
+- **Linux ancien ou WSL en cgroup v1** : `setup.sh` le détecte et autorise le kubelet à y tourner. Kubernetes 1.37 le refuse sinon.
+- **Autre image de nœud** : `KIND_IMAGE=kindest/node:v1.37.0 ./setup.sh 01` choisit l'image des nœuds kind.

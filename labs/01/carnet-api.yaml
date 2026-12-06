@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: carnet-api
+spec:
+  containers:
+  - name: api
+    image: carnet-api:1.0
