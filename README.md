@@ -29,8 +29,16 @@ cd carnet-k8s-labs
 ./setup.sh 01             # le lab du chapitre 1 : cluster, namespace ch01, pod carnet-api
 ./setup.sh 01-panne4      # provoque la panne 4 du chapitre 1
 ./setup.sh 01-exercices   # prépare les exercices chronométrés du chapitre 1
+./setup.sh 02             # le lab du chapitre 2
 ./setup.sh liste          # tous les scénarios disponibles
 ./verify.sh 01            # contrôle le lab du chapitre 1 après vos corrections
+```
+
+Les labs utilisent l'alias `k` et la variable `$do`, comme à l'examen :
+
+```sh
+alias k=kubectl
+export do="--dry-run=client -o yaml"
 ```
 
 `setup.sh` crée le cluster `kind` s'il n'existe pas, le redémarre s'il est arrêté, construit les images de Carnet et les copie sur les nœuds. Relancer `./setup.sh NN` remet le lab dans son état de départ : le namespace du chapitre est supprimé puis recréé.

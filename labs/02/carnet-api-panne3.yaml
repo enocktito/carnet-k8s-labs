@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    run: carnet-api
+  name: carnet-api
+spec:
+  containers:
+  - image: carnet-api:1.0
+    name: carnet-api
+    env:
+    - name: LOG_LEVEL
+      value: debug
+    ports:
+    - containerPort: 8080
