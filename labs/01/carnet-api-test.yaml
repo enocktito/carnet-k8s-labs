@@ -1,0 +1,8 @@
+apiVersion: apps/v1
+kind: Pod
+metadata:
+  name: carnet-api-test
+spec:
+  containers:
+  - name: api
+    image: carnet-api:1.0
