@@ -14,3 +14,4 @@ COPY --from=build /carnet-api /carnet-api
 USER 65532
 EXPOSE 8080
 ENTRYPOINT ["/carnet-api"]
+CMD ["--port", "8080"]

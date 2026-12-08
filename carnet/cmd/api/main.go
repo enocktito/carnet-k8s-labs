@@ -9,9 +9,13 @@
 //	POST /notes         ajoute une note, corps JSON {"title": "...", "body": "..."}
 //	GET  /notes/count   nombre de notes
 //
-// Configuration par variables d'environnement :
+// Options de la ligne de commande :
 //
-//	PORT       port d'écoute (8080)
+//	--port        port d'écoute (8080)
+//	--log-format  text ou json (text)
+//
+// Variables d'environnement :
+//
 //	PAGE_SIZE  nombre de notes par page (20)
 //	LOG_LEVEL  debug ou info (info)
 package main
@@ -19,6 +23,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"net/http"
 	"os"
@@ -33,10 +38,23 @@ var version = "dev"
 
 var debug = os.Getenv("LOG_LEVEL") == "debug"
 
-func journal(format string, args ...any) { fmt.Printf(format+"\n", args...) }
+var logJSON bool
+
+func ecrire(niveau, msg string) {
+	if logJSON {
+		json.NewEncoder(os.Stdout).Encode(map[string]string{"level": niveau, "msg": msg})
+		return
+	}
+	if niveau == "debug" {
+		msg = "debug: " + msg
+	}
+	fmt.Println(msg)
+}
+
+func journal(format string, args ...any) { ecrire("info", fmt.Sprintf(format, args...)) }
 func journalDebug(format string, args ...any) {
 	if debug {
-		journal("debug: "+format, args...)
+		ecrire("debug", fmt.Sprintf(format, args...))
 	}
 }
 
@@ -55,10 +73,10 @@ func repondre(w http.ResponseWriter, code int, v any) {
 }
 
 func main() {
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
-	}
+	port := flag.String("port", "8080", "port d'écoute")
+	format := flag.String("log-format", "text", "format des journaux : text ou json")
+	flag.Parse()
+	logJSON = *format == "json"
 	taillePage := entier("PAGE_SIZE", 20)
 
 	journal("carnet-api %s starting", version)
@@ -106,7 +124,7 @@ func main() {
 		repondre(w, http.StatusCreated, n)
 	})
 
-	srv := &http.Server{Addr: ":" + port, Handler: journaliser(mux), ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Addr: ":" + *port, Handler: journaliser(mux), ReadHeaderTimeout: 5 * time.Second}
 
 	// Kubernetes arrête un conteneur en lui envoyant SIGTERM : on termine
 	// les requêtes en cours avant de quitter.
@@ -120,7 +138,7 @@ func main() {
 		srv.Shutdown(ctx)
 	}()
 
-	journal("listening on :%s", port)
+	journal("listening on :%s", *port)
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		journal("server stopped: %v", err)
 		os.Exit(1)
