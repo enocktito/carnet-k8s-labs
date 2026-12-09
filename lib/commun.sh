@@ -92,3 +92,62 @@ scheduler_en_place() {
       mv /etc/kubernetes/kube-scheduler.yaml /etc/kubernetes/manifests/
     fi'
 }
+
+# Registry privé du chapitre 3 et des suivants. Il tourne dans un container
+# Docker nommé « registre », sur le réseau du cluster kind. Votre machine le
+# joint par localhost:5001, et les nodes aussi : containerd y est réglé pour
+# traduire localhost:5001 en http://registre:5000.
+REGISTRE=localhost:5001
+REGISTRE_UTILISATEUR=ci-carnet
+REGISTRE_MDP=carnet-ci
+
+registre_pret() {
+  if ! docker ps --format '{{.Names}}' | grep -qx registre; then
+    docker rm -f registre >/dev/null 2>&1 || true
+    docker run -d --name registre --restart=always \
+      -p 127.0.0.1:5001:5000 --network kind \
+      -v "$RACINE/lib/registre.htpasswd:/auth/htpasswd:ro" \
+      -e REGISTRY_AUTH=htpasswd -e REGISTRY_AUTH_HTPASSWD_REALM=carnet \
+      -e REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd \
+      registry:2 >/dev/null || erreur "le registry n'a pas pu démarrer (port 5001 déjà pris ?)"
+  fi
+  local noeud
+  for noeud in $(kind get nodes --name "$CLUSTER"); do
+    docker exec "$noeud" sh -c '
+      mkdir -p /etc/containerd/certs.d/localhost:5001
+      printf "[host.\"http://registre:5000\"]\n" > /etc/containerd/certs.d/localhost:5001/hosts.toml
+      if ! grep -q config_path /etc/containerd/config.toml; then
+        printf "\n[plugins.\"io.containerd.grpc.v1.cri\".registry]\n  config_path = \"/etc/containerd/certs.d\"\n" >> /etc/containerd/config.toml
+        systemctl restart containerd
+      fi'
+  done
+  kubectl wait --for=condition=Ready node --all --timeout=120s >/dev/null || erreur "les nodes ne sont pas prêts"
+}
+
+# Se connecte au registry depuis votre machine (pour docker push).
+registre_login() {
+  echo "$REGISTRE_MDP" | docker login "$REGISTRE" -u "$REGISTRE_UTILISATEUR" --password-stdin >/dev/null 2>&1 \
+    || erreur "connexion au registry $REGISTRE impossible"
+}
+
+# construire_carnet <nom:tag> <version> [Dockerfile] [dossiers superposés…]
+# Construit Carnet à partir d'une copie de carnet/, sur laquelle on recopie
+# les fichiers des dossiers donnés (une autre version du code).
+construire_carnet() {
+  local image="$1" version="$2" dockerfile="${3:-}"; shift 3 || shift $#
+  local copie; copie=$(mktemp -d)
+  cp -R "$RACINE/carnet/." "$copie/"
+  local d; for d in "$@"; do cp -R "$d/." "$copie/"; done
+  [ -n "$dockerfile" ] && cp "$dockerfile" "$copie/Dockerfile"
+  info "construction de $image"
+  docker build -q --build-arg VERSION="$version" -t "$image" "$copie" >/dev/null || { rm -rf "$copie"; erreur "échec de la construction de $image"; }
+  rm -rf "$copie"
+}
+
+# Retire une image du stock des nodes (sans erreur si elle n'y est pas).
+retirer_des_nodes() {
+  local noeud
+  for noeud in $(kind get nodes --name "$CLUSTER"); do
+    docker exec "$noeud" crictl rmi "$1" >/dev/null 2>&1 || true
+  done
+}

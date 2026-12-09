@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api
+  namespace: ex03
+spec:
+  imagePullSecrets:
+  - name: api-cred
+  containers:
+  - name: api
+    image: localhost:5001/demo:v1.0

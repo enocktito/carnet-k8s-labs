@@ -43,10 +43,22 @@ export do="--dry-run=client -o yaml"
 
 `setup.sh` crée le cluster `kind` s'il n'existe pas, le redémarre s'il est arrêté, construit les images de Carnet et les copie sur les nœuds. Relancer `./setup.sh NN` remet le lab dans son état de départ : le namespace du chapitre est supprimé puis recréé.
 
+## Le registry privé (chapitre 3 et suivants)
+
+À partir du chapitre 3, `setup.sh` lance aussi un registry d'images privé, dans un container Docker nommé `registre`. Votre machine et les nodes du cluster le joignent à la même adresse, `localhost:5001`. Il demande un mot de passe :
+
+| Utilisateur | Mot de passe | Sert à |
+|---|---|---|
+| `ci-carnet` | `carnet-ci` | le lab du chapitre 3 |
+| `lab` | `lab123` | les exercices du chapitre 3 |
+
+Le port 5001 doit être libre sur votre machine.
+
 Pour tout effacer :
 
 ```sh
 kind delete cluster
+docker rm -f registre
 ```
 
 ## En cas de souci

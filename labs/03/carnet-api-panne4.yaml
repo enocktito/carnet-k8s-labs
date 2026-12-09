@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: carnet-api
+spec:
+  imagePullSecrets:
+  - name: regcred
+  containers:
+  - name: api
+    image: localhost:5001/carnet/carnet-api:1.0.1

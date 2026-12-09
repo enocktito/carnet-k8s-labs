@@ -1,0 +1,10 @@
+# Carnet 0.9 : un seul stage. L'image publiée contient tout ce qui a servi
+# à la construire.
+FROM golang:1.25
+WORKDIR /src
+COPY . .
+RUN go build -o /carnet-api ./cmd/api
+USER 65532
+EXPOSE 8080
+ENTRYPOINT ["/carnet-api"]
+CMD ["--port", "8080"]
