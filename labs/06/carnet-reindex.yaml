@@ -1,0 +1,18 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: carnet-reindex
+spec:
+  schedule: "* * * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+          - name: reindex
+            image: carnet-api:2.0
+            args: ["reindex"]
+            env:
+            - name: CARNET_DATA_DIR
+              value: /var/lib/carnet

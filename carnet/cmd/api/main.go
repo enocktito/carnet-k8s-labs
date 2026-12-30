@@ -40,6 +40,12 @@ var debug = os.Getenv("LOG_LEVEL") == "debug"
 
 var logJSON bool
 
+// verifierConfig, si une version la définit, contrôle la configuration au démarrage.
+var verifierConfig func() error
+
+// commandes : sous-commandes en plus de l'API (par exemple carnet-api reindex).
+var commandes = map[string]func() int{}
+
 func ecrire(niveau, msg string) {
 	if logJSON {
 		json.NewEncoder(os.Stdout).Encode(map[string]string{"level": niveau, "msg": msg})
@@ -80,6 +86,20 @@ func main() {
 	taillePage := entier("PAGE_SIZE", 20)
 
 	journal("carnet-api %s starting", version)
+	if verifierConfig != nil {
+		if err := verifierConfig(); err != nil {
+			journal("config: %v", err)
+			os.Exit(1)
+		}
+	}
+	if args := flag.Args(); len(args) > 0 {
+		cmd, ok := commandes[args[0]]
+		if !ok {
+			journal("unknown command: %s", args[0])
+			os.Exit(2)
+		}
+		os.Exit(cmd())
+	}
 	c := &carnet{}
 	c.chargerDemo()
 	journal("loading %d notes", c.total())
