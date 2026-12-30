@@ -8,6 +8,8 @@
 //	GET  /notes/{id}    une note
 //	POST /notes         ajoute une note, corps JSON {"title": "...", "body": "..."}
 //	GET  /notes/count   nombre de notes
+//	POST /import        ajoute un lot de notes, corps JSON [{"title": "...", "body": "..."}],
+//	                    réservé au porteur du token : en-tête Authorization: Bearer <API_TOKEN>
 //
 // Options de la ligne de commande :
 //
@@ -18,6 +20,9 @@
 //
 //	PAGE_SIZE  nombre de notes par page (20)
 //	LOG_LEVEL  debug ou info (info)
+//	API_TOKEN  token exigé par POST /import (sans lui, l'import est refusé)
+//
+// Fichier de configuration, lu au démarrage s'il existe : /etc/carnet/carnet.yaml
 package main
 
 import (
@@ -29,6 +34,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -103,6 +109,10 @@ func main() {
 	c := &carnet{}
 	c.chargerDemo()
 	journal("loading %d notes", c.total())
+	if contenu, err := os.ReadFile("/etc/carnet/carnet.yaml"); err == nil {
+		journalDebug("config file /etc/carnet/carnet.yaml: %d bytes", len(contenu))
+	}
+	token := os.Getenv("API_TOKEN")
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -142,6 +152,27 @@ func main() {
 		n := c.ajouter(corps.Title, corps.Body)
 		journalDebug("note %d created", n.ID)
 		repondre(w, http.StatusCreated, n)
+	})
+
+	mux.HandleFunc("POST /import", func(w http.ResponseWriter, r *http.Request) {
+		recu := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if token == "" || recu != token {
+			repondre(w, http.StatusUnauthorized, map[string]string{"error": "invalid token"})
+			return
+		}
+		var lot []struct {
+			Title string `json:"title"`
+			Body  string `json:"body"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&lot); err != nil {
+			repondre(w, http.StatusBadRequest, map[string]string{"error": `expected [{"title": "...", "body": "..."}]`})
+			return
+		}
+		for _, n := range lot {
+			c.ajouter(n.Title, n.Body)
+		}
+		journal("import: %d notes", len(lot))
+		repondre(w, http.StatusAccepted, map[string]int{"imported": len(lot)})
 	})
 
 	srv := &http.Server{Addr: ":" + *port, Handler: journaliser(mux), ReadHeaderTimeout: 5 * time.Second}
