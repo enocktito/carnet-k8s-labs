@@ -12,3 +12,8 @@
 /export-equipe.json
 /api-depuis-web.yaml
 /sorties-carnet.yaml
+/carnet-api-svc.yaml
+/carnet-web-svc.yaml
+/carnet-route.yaml
+/passerelle.yaml
+/np.yaml

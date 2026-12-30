@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web
+data:
+  default.conf: |
+    server { listen 8080; root /usr/share/nginx/html; }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      containers:
+      - name: web
+        image: nginx:1.26-alpine
+        ports: [{containerPort: 8080}]
+        volumeMounts:
+        - {name: conf, mountPath: /etc/nginx/conf.d/default.conf, subPath: default.conf}
+      volumes:
+      - name: conf
+        configMap: {name: web}

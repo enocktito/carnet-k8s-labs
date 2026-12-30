@@ -30,15 +30,19 @@ EOF
   fi
 }
 
-# cluster_pret [nombre de workers] : crée le cluster s'il n'existe pas,
-# le redémarre s'il est arrêté, et règle kubectl dessus.
+# cluster_pret [nombre de workers] [entree] : crée le cluster s'il n'existe pas,
+# le redémarre s'il est arrêté, et règle kubectl dessus. Avec « entree »,
+# les ports 80 et 443 de votre machine mènent au control plane node.
 cluster_pret() {
-  local workers="${1:-0}"
+  local workers="${1:-0}" entree="${2:-}"
   if kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
     local actuels
     actuels=$(docker ps -a --filter "label=io.x-k8s.kind.cluster=$CLUSTER" --filter "label=io.x-k8s.kind.role=worker" -q | wc -l)
     if [ "$actuels" -ne "$workers" ]; then
       info "le lab demande $workers worker(s), le cluster en a $actuels : on le recrée"
+      kind delete cluster --name "$CLUSTER" >/dev/null
+    elif [ -n "$entree" ] && ! docker inspect "$NOEUD_CP" --format '{{json .HostConfig.PortBindings}}' | grep -q '"80/tcp"'; then
+      info "le lab demande les ports 80 et 443 de votre machine : on recrée le cluster"
       kind delete cluster --name "$CLUSTER" >/dev/null
     fi
   fi
@@ -48,6 +52,13 @@ cluster_pret() {
       echo "apiVersion: kind.x-k8s.io/v1alpha4"
       echo "nodes:"
       echo "- role: control-plane"
+      if [ -n "$entree" ]; then
+        cat <<'EOF'
+  extraPortMappings:
+  - {containerPort: 80, hostPort: 80, listenAddress: 127.0.0.1}
+  - {containerPort: 443, hostPort: 443, listenAddress: 127.0.0.1}
+EOF
+      fi
       patch_cgroup_v1
       for _ in $(seq 1 "$workers"); do
         echo "- role: worker"

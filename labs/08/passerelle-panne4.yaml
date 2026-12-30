@@ -1,0 +1,16 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: publique
+  namespace: passerelles
+spec:
+  gatewayClassName: traefik
+  listeners:
+  - name: https
+    protocol: HTTPS
+    port: 443
+    hostname: "*.exemple.fr"
+    tls:
+      certificateRefs: [{name: exemple-tls}]
+    allowedRoutes:
+      namespaces: {from: Same}

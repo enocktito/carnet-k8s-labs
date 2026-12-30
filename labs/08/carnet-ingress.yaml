@@ -1,0 +1,18 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: carnet
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: carnet.exemple.fr
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service: {name: carnet-web, port: {number: 80}}
+      - path: /notes
+        pathType: Prefix
+        backend:
+          service: {name: carnet-api, port: {number: 80}}

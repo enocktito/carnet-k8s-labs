@@ -1,0 +1,72 @@
+# L'API et le frontal de Carnet, en Deployments
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: carnet-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: carnet-api
+  template:
+    metadata:
+      labels:
+        app: carnet-api
+    spec:
+      containers:
+      - name: api
+        image: carnet-api:2.0
+        ports:
+        - name: http
+          containerPort: 8080
+        env:
+        - {name: CARNET_DATA_DIR, value: /var/lib/carnet}
+        volumeMounts:
+        - {name: donnees, mountPath: /var/lib/carnet}
+      volumes:
+      - name: donnees
+        emptyDir: {}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: carnet-web
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      root /usr/share/nginx/html;
+      location / { try_files $uri /index.html =404; }
+      location /notes { return 404; }
+    }
+  index.html: |
+    <!doctype html>
+    <html lang="fr"><head><meta charset="utf-8"><title>Carnet</title></head>
+    <body><h1>Carnet</h1><p>Vos notes.</p></body></html>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: carnet-web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: carnet-web
+  template:
+    metadata:
+      labels:
+        app: carnet-web
+    spec:
+      containers:
+      - name: web
+        image: nginx:1.26-alpine
+        ports:
+        - name: http
+          containerPort: 8080
+        volumeMounts:
+        - {name: site, mountPath: /etc/nginx/conf.d/default.conf, subPath: default.conf}
+        - {name: site, mountPath: /usr/share/nginx/html/index.html, subPath: index.html}
+      volumes:
+      - name: site
+        configMap: {name: carnet-web}

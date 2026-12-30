@@ -1,0 +1,16 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: carnet
+spec:
+  parentRefs:
+  - name: publique
+    namespace: passerelles
+  hostnames: ["carnet.exemple.fr"]
+  rules:
+  - matches:
+    - path: {type: PathPrefix, value: /notes}
+    backendRefs:
+    - {name: carnet-api, port: 80}
+  - backendRefs:
+    - {name: carnet-web, port: 80}
