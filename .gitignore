@@ -6,3 +6,7 @@
 /carnet-secret.yaml
 /carnet.yaml
 /export.json
+/recherches.sh
+/ecritures-concurrentes.sh
+/import.sh
+/export-equipe.json

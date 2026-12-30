@@ -20,7 +20,7 @@
 //
 //	PAGE_SIZE  nombre de notes par page (20)
 //	LOG_LEVEL  debug ou info (info)
-//	API_TOKEN  token exigé par POST /import (sans lui, l'import est refusé)
+//	API_TOKEN  token exigé par POST /import (sans cette variable, l'import est ouvert à tous)
 //
 // Fichier de configuration, lu au démarrage s'il existe : /etc/carnet/carnet.yaml
 package main
@@ -51,6 +51,13 @@ var verifierConfig func() error
 
 // commandes : sous-commandes en plus de l'API (par exemple carnet-api reindex).
 var commandes = map[string]func() int{}
+
+// avantEcoute, si une version la définit, s'exécute après le chargement des
+// notes et avant l'ouverture du port.
+var avantEcoute func(*carnet)
+
+// routes, si une version la définit, peut ajouter ou remplacer des routes.
+var routes func(map[string]http.HandlerFunc, *carnet)
 
 func ecrire(niveau, msg string) {
 	if logJSON {
@@ -114,24 +121,24 @@ func main() {
 	}
 	token := os.Getenv("API_TOKEN")
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+	table := map[string]http.HandlerFunc{}
+	table["GET /healthz"] = func(w http.ResponseWriter, r *http.Request) {
 		repondre(w, http.StatusOK, map[string]string{"status": "ok"})
-	})
-	mux.HandleFunc("GET /ready", func(w http.ResponseWriter, r *http.Request) {
+	}
+	table["GET /ready"] = func(w http.ResponseWriter, r *http.Request) {
 		repondre(w, http.StatusOK, map[string]string{"status": "ready"})
-	})
-	mux.HandleFunc("GET /notes", func(w http.ResponseWriter, r *http.Request) {
+	}
+	table["GET /notes"] = func(w http.ResponseWriter, r *http.Request) {
 		num := 1
 		if p, err := strconv.Atoi(r.URL.Query().Get("page")); err == nil && p > 0 {
 			num = p
 		}
 		repondre(w, http.StatusOK, c.page(num, taillePage))
-	})
-	mux.HandleFunc("GET /notes/count", func(w http.ResponseWriter, r *http.Request) {
+	}
+	table["GET /notes/count"] = func(w http.ResponseWriter, r *http.Request) {
 		repondre(w, http.StatusOK, map[string]int{"count": c.total()})
-	})
-	mux.HandleFunc("GET /notes/{id}", func(w http.ResponseWriter, r *http.Request) {
+	}
+	table["GET /notes/{id}"] = func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.Atoi(r.PathValue("id"))
 		n, ok := c.lire(id)
 		if err != nil || !ok {
@@ -139,8 +146,8 @@ func main() {
 			return
 		}
 		repondre(w, http.StatusOK, n)
-	})
-	mux.HandleFunc("POST /notes", func(w http.ResponseWriter, r *http.Request) {
+	}
+	table["POST /notes"] = func(w http.ResponseWriter, r *http.Request) {
 		var corps struct {
 			Title string `json:"title"`
 			Body  string `json:"body"`
@@ -152,11 +159,11 @@ func main() {
 		n := c.ajouter(corps.Title, corps.Body)
 		journalDebug("note %d created", n.ID)
 		repondre(w, http.StatusCreated, n)
-	})
+	}
 
-	mux.HandleFunc("POST /import", func(w http.ResponseWriter, r *http.Request) {
+	table["POST /import"] = func(w http.ResponseWriter, r *http.Request) {
 		recu := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if token == "" || recu != token {
+		if token != "" && recu != token {
 			repondre(w, http.StatusUnauthorized, map[string]string{"error": "invalid token"})
 			return
 		}
@@ -173,7 +180,18 @@ func main() {
 		}
 		journal("import: %d notes", len(lot))
 		repondre(w, http.StatusAccepted, map[string]int{"imported": len(lot)})
-	})
+	}
+
+	if routes != nil {
+		routes(table, c)
+	}
+	mux := http.NewServeMux()
+	for motif, h := range table {
+		mux.HandleFunc(motif, h)
+	}
+	if avantEcoute != nil {
+		avantEcoute(c)
+	}
 
 	srv := &http.Server{Addr: ":" + *port, Handler: journaliser(mux), ReadHeaderTimeout: 5 * time.Second}
 
