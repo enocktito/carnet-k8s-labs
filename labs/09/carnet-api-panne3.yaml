@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: carnet-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: carnet-api}
+  template:
+    metadata:
+      labels: {app: carnet-api}
+    spec:
+      containers:
+      - name: api
+        image: carnet-api:2.0
+        env:
+        - name: REDIS_ADDR
+          value: redis:6379
+        - name: CARNET_DATA_DIR
+          value: /tmp
+        resources:
+          requests: {cpu: 100m, memory: 64Mi}
+          limits: {memory: 256Mi}
+        startupProbe:
+          httpGet: {path: /healthz, port: 8080}
+          periodSeconds: 2
+          failureThreshold: 15
+        livenessProbe:
+          httpGet: {path: /healthz, port: 8080}
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready/deps
+            port: 8080
+          periodSeconds: 5

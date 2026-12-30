@@ -16,6 +16,7 @@ fi
 if [ "$1" = "liste" ]; then
   for f in labs/*/*.sh; do
     [ "$(basename "$f")" = verify.sh ] && continue
+    head -1 "$f" | grep -q '^# Chapitre' || continue   # fichiers d'appoint, pas des scénarios
     chap=$(basename "$(dirname "$f")"); scen=$(basename "$f" .sh)
     [ "$scen" = "lab" ] && nom="$chap" || nom="$chap-$scen"
     printf '%-16s %s\n' "$nom" "$(sed -n '1s/^# //p' "$f")"

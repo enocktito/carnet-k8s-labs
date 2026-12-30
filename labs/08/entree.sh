@@ -1,4 +1,4 @@
-# Chapitre 8 · fonctions communes au lab et aux exercices : Traefik et la Gateway publique
+# (fonctions partagées par le lab et les exercices du chapitre 8) Traefik et la Gateway publique
 
 GATEWAY_API=v1.4.0
 

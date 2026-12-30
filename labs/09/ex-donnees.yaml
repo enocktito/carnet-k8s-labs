@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: donnees
+spec:
+  accessModes: ["ReadWriteMany"]
+  resources:
+    requests: {storage: 1Gi}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rapport
+spec:
+  containers:
+  - name: rapport
+    image: busybox:1.36
+    command: ["sh", "-c", "date > /donnees/rapport && sleep infinity"]
+    volumeMounts:
+    - {name: donnees, mountPath: /donnees}
+  volumes:
+  - name: donnees
+    persistentVolumeClaim: {claimName: donnees}
