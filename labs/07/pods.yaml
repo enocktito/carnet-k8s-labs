@@ -1,0 +1,81 @@
+# Les pods du chapitre 7 : l'API, le frontal, et les pods des autres équipes
+apiVersion: v1
+kind: Pod
+metadata:
+  name: carnet-api
+  namespace: ch07
+  labels:
+    app: carnet-api
+spec:
+  containers:
+  - name: api
+    image: carnet-api:1.0
+    ports:
+    - containerPort: 8080
+    env:
+    - name: CARNET_IMPORT_URL          # export d'une autre équipe, importé régulièrement
+      value: https://exports.exemple.fr/equipe.json
+    - name: CARNET_IMPORT_INTERVAL
+      value: 30s
+    - name: SSL_CERT_FILE              # le certificat du serveur d'exports
+      value: /etc/ssl/exports/ca.crt
+    volumeMounts:
+    - name: exports-ca
+      mountPath: /etc/ssl/exports
+  volumes:
+  - name: exports-ca
+    configMap:
+      name: exports-ca
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: carnet-web
+  namespace: ch07
+  labels:
+    app: carnet-web
+spec:
+  containers:
+  - name: web
+    image: nginx:1.26-alpine
+    ports:
+    - containerPort: 80
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: client
+  namespace: autre
+  labels:
+    app: client
+spec:
+  containers:
+  - name: client
+    image: busybox:1.36
+    command: ["sleep", "infinity"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: prometheus
+  namespace: supervision
+  labels:
+    app: prometheus
+spec:
+  containers:
+  - name: prometheus
+    image: busybox:1.36
+    command: ["sleep", "infinity"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-temporaire
+  namespace: supervision
+  labels:
+    app: test
+spec:
+  containers:
+  - name: test
+    image: busybox:1.36
+    command: ["sleep", "infinity"]

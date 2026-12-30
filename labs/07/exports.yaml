@@ -1,0 +1,54 @@
+# Le serveur d'exports d'une autre équipe, en HTTPS
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: exports-site
+  namespace: exports
+data:
+  default.conf: |
+    server {
+      listen 443 ssl;
+      server_name exports.exemple.fr;
+      ssl_certificate     /etc/nginx/tls/tls.crt;
+      ssl_certificate_key /etc/nginx/tls/tls.key;
+      root /usr/share/nginx/html;
+    }
+  equipe.json: |
+    [
+      {"title": "Planning équipe", "body": "réunion de service le mardi"},
+      {"title": "Astreinte", "body": "semaine 2 : Mariam"}
+    ]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: exports
+  namespace: exports
+  labels:
+    app: exports
+spec:
+  containers:
+  - name: nginx
+    image: nginx:1.26-alpine
+    ports:
+    - containerPort: 443
+    volumeMounts:
+    - {name: site, mountPath: /etc/nginx/conf.d/default.conf, subPath: default.conf}
+    - {name: site, mountPath: /usr/share/nginx/html/equipe.json, subPath: equipe.json}
+    - {name: tls, mountPath: /etc/nginx/tls}
+  volumes:
+  - name: site
+    configMap: {name: exports-site}
+  - name: tls
+    secret: {secretName: exports-tls}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: exports
+  namespace: exports
+spec:
+  selector:
+    app: exports
+  ports:
+  - port: 443

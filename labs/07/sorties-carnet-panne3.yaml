@@ -1,0 +1,9 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sorties-carnet
+spec:
+  podSelector:
+    matchLabels:
+      app: carnet-api
+  policyTypes: ["Egress"]   # aucune règle egress : rien ne sort

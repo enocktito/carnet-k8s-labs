@@ -10,6 +10,7 @@
 //	GET  /notes/count   nombre de notes
 //	POST /import        ajoute un lot de notes, corps JSON [{"title": "...", "body": "..."}],
 //	                    réservé au porteur du token : en-tête Authorization: Bearer <API_TOKEN>
+//	GET  /metrics       métriques au format Prometheus
 //
 // Options de la ligne de commande :
 //
@@ -21,6 +22,8 @@
 //	PAGE_SIZE  nombre de notes par page (20)
 //	LOG_LEVEL  debug ou info (info)
 //	API_TOKEN  token exigé par POST /import (sans cette variable, l'import est ouvert à tous)
+//	CARNET_IMPORT_URL       adresse d'un export distant à importer régulièrement (aucune par défaut)
+//	CARNET_IMPORT_INTERVAL  intervalle entre deux imports distants (1h)
 //
 // Fichier de configuration, lu au démarrage s'il existe : /etc/carnet/carnet.yaml
 package main
@@ -30,6 +33,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -161,6 +165,11 @@ func main() {
 		repondre(w, http.StatusCreated, n)
 	}
 
+	table["GET /metrics"] = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+		fmt.Fprintf(w, "# HELP carnet_notes_total Nombre de notes enregistrées\n# TYPE carnet_notes_total gauge\ncarnet_notes_total %d\n", c.total())
+	}
+
 	table["POST /import"] = func(w http.ResponseWriter, r *http.Request) {
 		recu := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if token != "" && recu != token {
@@ -184,6 +193,13 @@ func main() {
 
 	if routes != nil {
 		routes(table, c)
+	}
+	if url := os.Getenv("CARNET_IMPORT_URL"); url != "" {
+		intervalle, err := time.ParseDuration(os.Getenv("CARNET_IMPORT_INTERVAL"))
+		if err != nil || intervalle <= 0 {
+			intervalle = time.Hour
+		}
+		go importerRegulierement(c, url, intervalle)
 	}
 	mux := http.NewServeMux()
 	for motif, h := range table {
@@ -220,4 +236,45 @@ func journaliser(h http.Handler) http.Handler {
 		journalDebug("%s %s", r.Method, r.URL.Path)
 		h.ServeHTTP(w, r)
 	})
+}
+
+// importerRegulierement télécharge l'export distant et ajoute ses notes, à
+// chaque intervalle.
+func importerRegulierement(c *carnet, url string, intervalle time.Duration) {
+	// Pas de délai global : une erreur de DNS ou de connexion reste lisible.
+	client := &http.Client{Transport: &http.Transport{
+		DialContext:           (&net.Dialer{Timeout: 2 * time.Minute}).DialContext,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
+	}}
+	for {
+		time.Sleep(intervalle)
+		if n, err := importerDepuis(client, c, url); err != nil {
+			journal("import failed: %v", err)
+		} else {
+			journal("import: %d notes from %s", n, url)
+		}
+	}
+}
+
+func importerDepuis(client *http.Client, c *carnet, url string) (int, error) {
+	rep, err := client.Get(url)
+	if err != nil {
+		return 0, err
+	}
+	defer rep.Body.Close()
+	if rep.StatusCode != http.StatusOK {
+		return 0, fmt.Errorf("GET %s: %s", url, rep.Status)
+	}
+	var lot []struct {
+		Title string `json:"title"`
+		Body  string `json:"body"`
+	}
+	if err := json.NewDecoder(rep.Body).Decode(&lot); err != nil {
+		return 0, err
+	}
+	for _, n := range lot {
+		c.ajouter(n.Title, n.Body)
+	}
+	return len(lot), nil
 }
